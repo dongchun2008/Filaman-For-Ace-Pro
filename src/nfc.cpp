@@ -8,6 +8,7 @@
 #include "esp_task_wdt.h"
 #include "scale.h"
 #include "bambu.h"
+#include "original_spool.h"
 #include "main.h"
 
 //Adafruit_PN532 nfc(PN532_SCK, PN532_MISO, PN532_MOSI, PN532_SS);
@@ -2374,6 +2375,8 @@ bool safeTagDetection(uint8_t* uid, uint8_t* uidLength) {
 }
 
 void scanRfidTask(void * parameter) {
+  uint8_t previousUid[7] = {};
+  uint8_t previousLength = 0;
   Serial.println("RFID Task gestartet");
   for(;;) {
     // Regular watchdog reset
@@ -2387,11 +2390,22 @@ void scanRfidTask(void * parameter) {
       yield();
 
       uint8_t success;
-      uint8_t uid[] = { 0, 0, 0, 0, 0, 0, 0 };  // Buffer to store the returned UID
+      uint8_t uid[10] = {};  // Buffer to store the returned UID
       uint8_t uidLength;
 
       // Use safe tag detection instead of blocking readPassiveTargetID
       success = safeTagDetection(uid, &uidLength);
+      if (uidLength > sizeof(previousUid)) success = false;
+      if (!success || uidLength != previousLength || memcmp(previousUid, uid, uidLength) != 0) {
+        observeOriginalTag(nullptr, 0);
+        if (success && previousLength && nfcReaderState < NFC_WRITING) {
+          nfcReaderState = NFC_IDLE;
+          activeSpoolId = "";
+          nfcJsonData = "";
+        }
+        previousLength = success ? uidLength : 0;
+        if (previousLength) memcpy(previousUid, uid, previousLength);
+      }
 
       foundNfcTag(nullptr, success);
       
@@ -2498,6 +2512,7 @@ void scanRfidTask(void * parameter) {
             
             if (!decodeNdefAndReturnJson(ndefStartBuffer, uidString)) 
             {
+              if (!isAceProTag) observeOriginalTag(uid, uidLength);
               oledShowProgressBar(1, 1, "Failure", "Unknown tag");
               nfcReaderState = NFC_READ_ERROR;
             }
@@ -2510,6 +2525,7 @@ void scanRfidTask(void * parameter) {
           }
           else
           {
+            observeOriginalTag(uid, uidLength);
             oledShowProgressBar(1, 1, "Failure", "Tag read error");
             nfcReaderState = NFC_READ_ERROR;
             // Reset activeSpoolId when tag reading fails to prevent autoSet
@@ -2519,12 +2535,10 @@ void scanRfidTask(void * parameter) {
         }
         else
         {
-          //TBD: Show error here?!
-          oledShowProgressBar(1, 1, "Failure", "Unkown tag type");
-          Serial.println("This doesn't seem to be an NTAG2xx tag (UUID length != 7 bytes)!");
-          // Reset activeSpoolId when tag type is unknown to prevent autoSet
+          observeOriginalTag(uid, uidLength);
+          oledShowProgressBar(1, 1, "Spool UID", "Weighing");
           activeSpoolId = "";
-          Serial.println("Unknown tag type - activeSpoolId reset to prevent autoSet");
+          nfcReaderState = NFC_READ_SUCCESS;
         }
       }
 

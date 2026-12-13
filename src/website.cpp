@@ -1,6 +1,7 @@
 #include "website.h"
 #include "commonFS.h"
 #include "api.h"
+#include "original_spool.h"
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include "bambu.h"
@@ -208,6 +209,7 @@ void sendAmsData(AsyncWebSocketClient *client) {
 }
 
 void setupWebserver(AsyncWebServer &server) {
+    setupOriginalSpools(server);
     oledShowProgressBar(2, 7, DISPLAY_BOOT_TEXT, "Webserver init");
     // Deaktiviere alle Debug-Ausgaben
     Serial.setDebugOutput(false);
