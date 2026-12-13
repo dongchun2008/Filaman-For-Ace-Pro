@@ -5,7 +5,7 @@ static const char originalSpoolPage[] PROGMEM = R"FILAMAN(<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>原厂料卷称重 · FilaMan</title>
 <style>
-*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;margin:2rem auto;max-width:36rem;padding:0 1rem;color:#20262a}
+[hidden]{display:none!important}*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;margin:2rem auto;max-width:36rem;padding:0 1rem;color:#20262a}
 label,select,input,button{display:block}label{margin:1rem 0}select,input,button{font:inherit;padding:.5rem;max-width:100%}
 select,input{width:100%}button{cursor:pointer}output{font-weight:bold}fieldset{border:0;padding:0}
 </style>
@@ -57,7 +57,7 @@ async function catalogs() {
   setTare();
 }
 function setTare(){
-  const f=filaments.find(x=>String(x.id)===el('filament').value);
+  const f=el('mode').value==='create'?filaments.find(x=>String(x.id)===el('filament').value):spools.find(x=>String(x.id)===el('spool').value)?.filament;
   const p=el('profile').value;
   el('nameRow').hidden=el('mode').value!=='create'||p!=='custom';
   el('tare').readOnly=p!=='custom';
@@ -67,19 +67,21 @@ function setTare(){
 function update(){
   const create=el('mode').value==='create';
   const spool=spools.find(x=>String(x.id)===el('spool').value);
-  const tare=create?Number(el('tare').value):Number(spool?.spool_weight??spool?.filament?.spool_weight);
+  const existingTare=Number(spool?.spool_weight??spool?.filament?.spool_weight);
+  const needTare=create||!!spool&&!(existingTare>0);
+  const tare=needTare?Number(el('tare').value):existingTare;
   el('newRow').hidden=!create; el('spoolRow').hidden=create;
   el('filament').required=create; el('spool').required=!create;
-  el('typeRow').hidden=el('tareRow').hidden=!create;
-  el('nameRow').hidden=!create||el('profile').value!=='custom';
+  el('typeRow').hidden=el('tareRow').hidden=!needTare;
+  el('nameRow').hidden=!needTare||el('profile').value!=='custom';
   const valid=tare>0 && tare<=scan.gross;
-  el('net').textContent=valid?'剩余耗材约 '+(scan.gross-tare)+' 克':create?'请选择带空盘重的盘型，或填写实测空盘重。':'已有卷沿用 Spoolman 中的空盘重。缺少时请先补录。';
+  el('net').textContent=valid?'剩余耗材约 '+(scan.gross-tare)+' 克':create?'请选择带空盘重的盘型，或填写实测空盘重。':'已有卷沿用库存盘重。缺少时，请选择盘型或填写实测空盘重。';
   el('confirm').textContent=create?'建卷并记重':'绑定此卷并记重';
   el('confirm').disabled=submitting||!valid||!(create?el('filament').value:el('spool').value)||
-    (create&&el('profile').value==='custom'&&!el('profileName').value.trim());
+    (needTare&&el('profile').value==='custom'&&!el('profileName').value.trim());
 }
-for(const id of ['profile','filament'])el(id).onchange=setTare;
-for(const id of ['mode','spool','tare','profileName'])el(id).oninput=update;
+for(const id of ['profile','filament','mode','spool'])el(id).onchange=setTare;
+for(const id of ['tare','profileName'])el(id).oninput=update;
 async function poll(){
   try {
     const s=await get('/api/original-spool');
@@ -106,7 +108,7 @@ async function submit(action){
     const data=new URLSearchParams({session:scan.session,action,id:action==='bind'?el('spool').value:el('filament').value,tare:el('tare').value});
     const res=await fetch('/api/original-spool',{method:'POST',headers:{'X-FilaMan-Scan':'1'},body:data});
     if(!res.ok)throw Error('称重状态已变化，请查看秤上的料卷后重试。');
-    if(action==='create'&&el('profile').value==='custom'){
+    if(action!=='retry'&&!el('tareRow').hidden&&el('profile').value==='custom'){
       profiles={...profiles,[el('profileName').value.trim()]:Number(el('tare').value)};
       try{localStorage.setItem('filaman-original-tares',JSON.stringify(profiles));}catch{}
     }

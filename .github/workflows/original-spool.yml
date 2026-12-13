@@ -17,6 +17,18 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror tests/original_spool_test.cpp -o /tmp/test-scale
           /tmp/test-scale
+      - name: Check first registration and the existing ACE write button in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.61.1 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_EXECUTABLE_PATH=/usr/bin/google-chrome node tests/original_spool_browser.cjs
+      - name: Check the API against a fresh Spoolman 0.22.1 database
+        run: |
+          docker run -d --name test-inventory -p 127.0.0.1:17912:8000 ghcr.io/donkie/spoolman:0.22.1
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:17912/api/v1/health >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          python tests/original_spool_contract.py
       - name: Install PlatformIO
         run: python -m pip install platformio==6.2.0
       - name: Build ESP32 firmware and scale website

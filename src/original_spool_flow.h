@@ -57,7 +57,7 @@ Result process(Inventory& inventory, Action action, int selected, int tare, int 
         }
     }
     if (record <= 0) record = selected;
-    if (!inventory.measurable(record, gross)) return {State::Error, record};
+    if (!inventory.measurable(record, gross, action == Action::Bind ? tare : 0)) return {State::Error, record};
     if (action != Action::Scan && !inventory.save(record)) return {State::Error, 0};
     if (!inventory.measure(record, gross)) return {State::Error, record};
     return {State::Done, record};

@@ -103,7 +103,8 @@ public:
         JsonDocument data, result, filter;
         data["filament_id"] = filament;
         data["spool_weight"] = tare;
-        data["remaining_weight"] = gross - tare;
+        // Start inventory at the measured net weight, including partially used rolls.
+        data["used_weight"] = 0;
         data["initial_weight"] = gross - tare;
         data["extra"]["nfc_id"] = "\"" + uid + "\"";
         String payload;
@@ -113,7 +114,7 @@ public:
         if (status == 400 || status == 404 || status == 422) return -2;
         return (status == 200 || status == 201) ? (result["id"] | 0) : 0;
     }
-    bool measurable(int id, int gross) {
+    bool measurable(int id, int gross, int suppliedTare) {
         JsonDocument result, filter;
         filter["id"] = true;
         filter["archived"] = true;
@@ -123,7 +124,13 @@ public:
             (result["id"] | 0) != id || (result["archived"] | false)) return false;
         float tare = result["spool_weight"].isNull() ?
             result["filament"]["spool_weight"].as<float>() : result["spool_weight"].as<float>();
-        return tare > 0 && gross >= tare;
+        if (tare > 0) return gross >= tare;
+        // Only explicit enrollment can supply a missing tare, never a later rescan.
+        if (suppliedTare <= 0 || suppliedTare > gross) return false;
+        result.clear();
+        String patch = "{\"spool_weight\":" + String(suppliedTare) + "}";
+        return request("spool/" + String(id), "PATCH", result, filter, patch) == 200 &&
+               result["spool_weight"].as<int>() == suppliedTare;
     }
     bool measure(int id, int gross) {
         JsonDocument result, filter;

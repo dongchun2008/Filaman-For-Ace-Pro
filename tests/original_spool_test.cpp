@@ -13,7 +13,7 @@ struct Inventory {
         remote = 31;
         return lostReply ? 0 : remote;
     }
-    bool measurable(int id, int gross) { return online && !expired && id > 0 && gross >= 200; }
+    bool measurable(int id, int gross, int) { return online && !expired && id > 0 && gross >= 200; }
     bool measure(int, int) { ++measurements; return online; }
 };
 
