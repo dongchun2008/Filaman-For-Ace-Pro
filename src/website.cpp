@@ -29,6 +29,10 @@ AsyncWebSocket ws("/ws");
 uint8_t lastSuccess = 0;
 nfcReaderStateType lastnfcReaderState = NFC_IDLE;
 
+static String compactAceMessage(int id) {
+    return "{\"type\":\"nfcData\",\"payload\":{\"ace_spool_id\":" + String(id) + "}}";
+}
+
 
 void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
     HEAP_DEBUG_MESSAGE("onWsEvent begin");
@@ -36,8 +40,9 @@ void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventTyp
         Serial.println("Neuer Client verbunden!");
         // Sende die AMS-Daten an den neuen Client
         if (!bambuDisabled) sendAmsData(client);
-        sendNfcData();
-        foundNfcTag(client, 0);
+        const int aceId = currentCompactAceId();
+        client->text(String("{\"type\":\"nfcTag\",\"payload\":{\"found\":") + (aceId > 0 || lastSuccess ? "1}}" : "0}}"));
+        if (aceId > 0 && nfcReaderState == NFC_READ_SUCCESS) client->text(compactAceMessage(aceId));
         sendWriteResult(client, 3);
 
         // Clean up dead connections
@@ -175,14 +180,18 @@ void foundNfcTag(AsyncWebSocketClient *client, uint8_t success) {
 }
 
 void sendNfcData() {
-    if (lastnfcReaderState == nfcReaderState) return;
+    static int lastAceId = 0;
+    const int aceId = currentCompactAceId();
+    if (lastnfcReaderState == nfcReaderState && lastAceId == aceId) return;
+    lastAceId = aceId;
     // TBD: Why is there no status for reading the tag?
     switch(nfcReaderState){
         case NFC_IDLE:
             ws.textAll("{\"type\":\"nfcData\", \"payload\":{}}");
             break;
         case NFC_READ_SUCCESS:
-            ws.textAll("{\"type\":\"nfcData\", \"payload\":" + nfcJsonData + "}");
+            if (aceId > 0) ws.textAll(compactAceMessage(aceId));
+            else ws.textAll("{\"type\":\"nfcData\", \"payload\":" + (nfcJsonData.length() ? nfcJsonData : String("{}")) + "}");
             break;
         case NFC_READ_ERROR:
             ws.textAll("{\"type\":\"nfcData\", \"payload\":{\"error\":\"Empty Tag or Data not readable\"}}");
@@ -260,7 +269,7 @@ void setupWebserver(AsyncWebServer &server) {
         AsyncWebServerResponse *response = request->beginResponse(LittleFS, page, "text/html");
         
         response->addHeader("Content-Encoding", "gzip");
-        response->addHeader("Cache-Control", CACHE_CONTROL);
+        response->addHeader("Cache-Control", "no-cache");
         request->send(response);
         Serial.println("RFID-Seite gesendet");
     });

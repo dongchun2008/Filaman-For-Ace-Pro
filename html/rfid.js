@@ -68,6 +68,7 @@ function initWebSocket() {
         };
         
         socket.onclose = function() {
+            if (document.querySelector('.nfc-data[data-ace]')) updateNfcData({});
             isConnected = false;
             updateConnectionStatus();
             if (heartbeatTimer) clearInterval(heartbeatTimer);
@@ -552,6 +553,7 @@ function updateNfcStatusIndicator(data) {
     const indicator = document.getElementById('nfcStatusIndicator');
     
     if (data.found === 0) {
+        if (document.querySelector('.nfc-data[data-ace]')) updateNfcData({});
         // Kein NFC Tag gefunden
         indicator.className = 'status-circle';
         spoolDetected = false;
@@ -563,6 +565,41 @@ function updateNfcStatusIndicator(data) {
         // Fehler beim Lesen
         indicator.className = 'status-circle error';
         spoolDetected = true;
+    }
+}
+
+async function showCompactAceSpool(card, id) {
+    card.dataset.ace = String(id);
+    const title = document.createElement('strong');
+    title.textContent = 'ACE Pro · Spoolman #' + id;
+    const details = document.createElement('p');
+    details.textContent = '正在读取 Spoolman…';
+    card.append(title, details);
+    try {
+        const config = await fetch('/api/url', {cache:'no-store'});
+        if (!config.ok) throw Error('HTTP ' + config.status);
+        const base = (await config.json()).spoolman_url;
+        const url = new URL(base);
+        if (!['http:', 'https:'].includes(url.protocol)) throw Error('Spoolman 地址无效');
+        const response = await fetch(base.replace(/\/+$/, '') + '/api/v1/spool/' + id, {cache:'no-store'});
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        const spool = await response.json();
+        if (spool.id !== id || !spool.filament) throw Error('库存记录不匹配');
+        const filament = spool.filament;
+        const colors = (filament.multi_color_hexes || filament.color_hex || '')
+            .split(',').map(c => c.trim().replace(/^#/, '')).filter(c => /^[0-9a-f]{6}$/i.test(c));
+        details.textContent = [filament.vendor?.name, filament.material || '材质未填写'].filter(Boolean).join(' · ');
+        const color = document.createElement('p');
+        color.textContent = colors.length ? '颜色 ' + colors.map(c => '#' + c.toUpperCase()).join(' / ') : '颜色未填写';
+        for (const hex of colors) {
+            const swatch = document.createElement('span');
+            swatch.style.cssText = 'display:inline-block;width:1.2em;height:1.2em;margin-left:.4em;vertical-align:middle;border:1px solid #777';
+            swatch.style.backgroundColor = '#' + hex;
+            color.appendChild(swatch);
+        }
+        card.appendChild(color);
+    } catch (err) {
+        details.textContent = '无法读取 Spoolman 耗材资料（' + err.message + '）';
     }
 }
 
@@ -579,6 +616,10 @@ function updateNfcData(data) {
     // Neues div für die Datenanzeige erstellen
     const nfcDataDiv = document.createElement('div');
     nfcDataDiv.className = 'nfc-data';
+    if (Number.isSafeInteger(data?.ace_spool_id) && data.ace_spool_id > 0) {
+        nfcStatusContainer.appendChild(nfcDataDiv);
+        return showCompactAceSpool(nfcDataDiv, data.ace_spool_id);
+    }
 
     // Wenn ein Fehler vorliegt oder keine Daten vorhanden sind
     if (data.error || data.info || !data || Object.keys(data).length === 0) {

@@ -78,7 +78,36 @@ async function main() {
       button.click();
     });
     assert.ok(await acePage.evaluate(()=>window.testMessages.some(m=>m.type==='writeNfcTagBinary'&&m.spoolId===31)));
-    console.log('Browser registration, tare selection, binding, recovery and ACE write command passed');
+    await acePage.route('http://ace.test/api/url', route => route.fulfill({json:{spoolman_url:'http://ace.test'}}));
+    await acePage.route('http://ace.test/api/v1/spool/7', route => route.fulfill({json:{
+      id:7, filament:{material:'PLA', color_hex:'ffffff', vendor:{name:'Bambu Lab'}}
+    }}));
+    const presentCompactTag = id => acePage.evaluate(id => updateNfcData({ace_spool_id:id}), id);
+    await presentCompactTag(7);
+    const card = acePage.locator('.nfc-data');
+    await card.getByText(/#7/).waitFor({timeout:3000});
+    await card.getByText(/PLA/).waitFor();
+    await card.getByText(/#ffffff/i).waitFor();
+    await acePage.route('http://ace.test/api/v1/spool/8', route => route.fulfill({status:404}));
+    await presentCompactTag(8);
+    await card.getByText(/404/).waitFor();
+    assert.ok(!(await card.innerText()).includes('PLA'));
+    let finishLookup;
+    const delayed = new Promise(resolve => {finishLookup=resolve;});
+    let lookupStarted;
+    const started = new Promise(resolve => {lookupStarted=resolve;});
+    await acePage.route('http://ace.test/api/v1/spool/9', async route => {
+      lookupStarted();
+      await delayed;
+      await route.fulfill({json:{id:9,filament:{material:'PETG',color_hex:'abcdef'}}});
+    });
+    const pending = presentCompactTag(9);
+    await started;
+    await acePage.evaluate(() => updateNfcData({}));
+    finishLookup();
+    await pending;
+    assert.ok(!(await card.innerText()).includes('PETG'));
+    console.log('Registration, tare, binding, recovery, ACE writing and compact ACE lookup passed');
   } finally { await browser.close(); }
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});

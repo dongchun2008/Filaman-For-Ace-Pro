@@ -36,11 +36,11 @@ jobs:
           pio run -e esp32dev
           pio run -e esp32dev -t buildfs
           mkdir -p dist
-          cp .pio/build/esp32dev/firmware.bin dist/upgrade_filaman_firmware_v2.1.1.bin
-          cp .pio/build/esp32dev/littlefs.bin dist/upgrade_filaman_website_v2.1.1.bin
+          cp .pio/build/esp32dev/firmware.bin dist/upgrade_filaman_firmware_v2.1.2.bin
+          cp .pio/build/esp32dev/littlefs.bin dist/upgrade_filaman_website_v2.1.2.bin
           cd dist
           sha256sum *.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: filaman-ace-original-spool-2.1.1
+          name: filaman-ace-original-spool-2.1.2
           path: dist/

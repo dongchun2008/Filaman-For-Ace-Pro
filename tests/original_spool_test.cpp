@@ -1,5 +1,33 @@
 #include "../src/original_spool_flow.h"
+#include "../src/compact_ace.h"
 #include <cassert>
+
+static void testCompactAce() {
+    uint8_t pages[40][4] = {};
+    pages[4][0] = 0x7b;
+    pages[4][2] = 0x65;
+    pages[35][0] = '7';
+    unsigned reads = 0, failedPage = 0;
+    auto read = [&](unsigned page, uint8_t* out) {
+        assert(page == 4 || (page >= 35 && page <= 39));
+        ++reads;
+        memcpy(out, pages[page], 4);
+        return page != failedPage;
+    };
+    assert(ace::compactSpoolId(504, read) == 0 && reads == 0);
+    assert(ace::compactSpoolId(144, read) == 7 && reads == 6);
+    failedPage = 38;
+    assert(ace::compactSpoolId(144, read) < 0);
+    failedPage = 0;
+    pages[35][2] = '9'; // Non-padding after the terminator is invalid.
+    assert(ace::compactSpoolId(144, read) < 0);
+    memset(&pages[35], '9', 20);
+    assert(ace::compactSpoolId(144, read) < 0);
+    memset(&pages[35], 0, 20);
+    assert(ace::compactSpoolId(144, read) < 0);
+    pages[4][0] = 3;
+    assert(ace::compactSpoolId(144, read) == 0);
+}
 
 struct Inventory {
     int record = 0, remote = 0, creates = 0, measurements = 0;
@@ -18,6 +46,7 @@ struct Inventory {
 };
 
 int main() {
+    testCompactAce();
     using namespace original;
     Inventory db;
     assert(process(db, Action::Scan, 0, 0, 1050).state == State::Choose);

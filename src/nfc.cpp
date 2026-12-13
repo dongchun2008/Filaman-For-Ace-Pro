@@ -9,6 +9,8 @@
 #include "scale.h"
 #include "bambu.h"
 #include "original_spool.h"
+#include "compact_ace.h"
+#include <atomic>
 #include "main.h"
 
 //Adafruit_PN532 nfc(PN532_SCK, PN532_MISO, PN532_MOSI, PN532_SS);
@@ -20,6 +22,8 @@ JsonDocument rfidData;
 String activeSpoolId = "";
 String lastSpoolId = "";
 String nfcJsonData = "";
+static std::atomic<int> compactAceId{0};
+int currentCompactAceId() { return compactAceId.load(); }
 bool tagProcessed = false;
 volatile bool pauseBambuMqttTask = false;
 volatile bool nfcReadingTaskSuspendRequest = false;
@@ -1765,6 +1769,10 @@ bool readCompleteJsonForFastPath() {
                         data[2] == 0x65 && data[3] == 0x00);
     
     const byte* ndefStartBuffer = data;
+    if (isAceProTag && tagSize <= 144) {
+        free(data);
+        return false;
+    }
     if (isAceProTag) {
         Serial.println("FAST-PATH: Detected ACE Pro tag - NDEF at offset 144 (page 40)");
         ndefStartBuffer = data + ((40 - 4) * 4);  // Page 40 offset
@@ -1820,6 +1828,7 @@ bool quickSpoolIdCheck(String uidString) {
     memset(ndefData, 0, 20);
 
     if (isAceProTag) {
+        if (readTagSize() <= 144) return false;
         // ACE Pro hybrid format: NDEF starts at page 40
         Serial.println("FAST-PATH: Detected ACE Pro tag format (magic bytes: 7B 00 65 00)");
         Serial.println("FAST-PATH: Reading NDEF from pages 40-44 (ACE Pro hybrid format)");
@@ -2391,12 +2400,13 @@ void scanRfidTask(void * parameter) {
 
       uint8_t success;
       uint8_t uid[10] = {};  // Buffer to store the returned UID
-      uint8_t uidLength;
+      uint8_t uidLength = 0;
 
       // Use safe tag detection instead of blocking readPassiveTargetID
       success = safeTagDetection(uid, &uidLength);
       if (uidLength > sizeof(previousUid)) success = false;
       if (!success || uidLength != previousLength || memcmp(previousUid, uid, uidLength) != 0) {
+        compactAceId.store(0);
         observeOriginalTag(nullptr, 0);
         if (success && previousLength && nfcReaderState < NFC_WRITING) {
           nfcReaderState = NFC_IDLE;
@@ -2441,7 +2451,21 @@ void scanRfidTask(void * parameter) {
           }
         }
         
-        if (uidLength == 7)
+        const int compactId = uidLength == 7 ? ace::compactSpoolId(readTagSize(), robustPageRead) : 0;
+        if (compactId != 0) {
+          activeSpoolId = "";
+          nfcJsonData = "";
+          if (compactId > 0) {
+            compactAceId.store(compactId);
+            nfcReaderState = NFC_READ_SUCCESS;
+            const String label = "Spool #" + String(compactId);
+            oledShowProgressBar(1, 1, "ACE Pro", label.c_str());
+          } else {
+            nfcReaderState = NFC_READ_ERROR;
+            oledShowProgressBar(1, 1, "ACE Pro", "Tag read error");
+          }
+        }
+        else if (uidLength == 7)
         {
           // Try fast-path detection first for known spools
           if (quickSpoolIdCheck(uidString)) {
@@ -2503,14 +2527,14 @@ void scanRfidTask(void * parameter) {
             
             // Decode NDEF from the appropriate location
             const byte* ndefStartBuffer = data;
-            if (isAceProTag) {
+            if (isAceProTag && tagSize > 144) {
               // NDEF data starts at Page 40
               // In buffer: Page 4 is at offset 0, Page 40 is at offset (40-4)*4 = 144
               ndefStartBuffer = data + ((40 - 4) * 4);
               Serial.printf("ACE Pro: Starting NDEF decode from buffer offset %d (Page 40)\n", (40 - 4) * 4);
             }
             
-            if (!decodeNdefAndReturnJson(ndefStartBuffer, uidString)) 
+            if ((isAceProTag && tagSize <= 144) || !decodeNdefAndReturnJson(ndefStartBuffer, uidString))
             {
               if (!isAceProTag) observeOriginalTag(uid, uidLength);
               oledShowProgressBar(1, 1, "Failure", "Unknown tag");
