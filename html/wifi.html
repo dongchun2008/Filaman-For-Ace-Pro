@@ -1,11 +1,11 @@
 <!-- head --><!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FilaMan - Filament Management Tool</title>
+    <title>FilaMan - 耗材管理</title>
     <link rel="icon" type="image/png" href="/favicon.ico">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css?v=zh1">
     <script>
         fetch('/api/version')
             .then(response => response.json())
@@ -20,41 +20,41 @@
 </head>
 <body>
     <div class="navbar">
-        <div style="display: flex; align-items: center; gap: 2rem;">
-            <img src="/logo.png" alt="FilaMan Logo" class="logo">
+        <div class="brand">
+            <img src="/logo.png" alt="FilaMan 标志" class="logo">
             <div class="logo-text">
                 <h1>FilaMan<span class="version"></span></h1>
-                <h4>Filament Management Tool</h4>
+                <h4>耗材管理</h4>
             </div>
         </div>
-        <nav style="display: flex; gap: 1rem;">
-            <a href="/">Start</a>
-            <a href="/waage">Scale</a>
-            <a href="/spoolman">Spoolman/Bambu</a>
-            <a href="/about">About</a>
-            <a href="/upgrade">Upgrade</a>
+        <nav aria-label="主导航">
+            <a href="/">首页</a>
+            <a href="/waage?ui=zh1">秤设置</a>
+            <a href="/spoolman?ui=zh1">连接设置</a>
+            <a href="/about?ui=zh1">关于</a>
+            <a href="/upgrade?ui=zh1">设备升级</a>
         </nav>
         <div class="status-container">
             <div class="status-item">
-                <span class="status-dot" id="bambuDot"></span>B
+                <span class="status-dot" id="bambuDot"></span>拓竹
             </div>
             <div class="status-item">
-                <span class="status-dot" id="spoolmanDot"></span>S
+                <span class="status-dot" id="spoolmanDot"></span>库存
             </div>
-            <div class="ram-status" id="ramStatus"></div>
+            <div class="ram-status" id="ramStatus" title="可用内存"></div>
         </div>
     </div>
 
 <!-- head -->
 
     <div class="content">
-        <h1>WiFi Configuration Page</h1>
+        <h1>无线网络设置</h1>
         <form action="/setToken" method="post">
-            <label for="deviceToken">Device Token:</label><br>
+            <label for="deviceToken">设备令牌</label><br>
             <input type="text" id="deviceToken" name="deviceToken"><br>
-            <input type="submit" value="Set Token">
+            <input type="submit" value="保存令牌">
         </form>
-        <p>Configure your WiFi settings here.</p>
+        <p>在这里配置无线网络。</p>
     </div>
 </body>
 </html>

@@ -1,11 +1,11 @@
 <!-- head --><!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FilaMan - Filament Management Tool</title>
+    <title>FilaMan - 耗材管理</title>
     <link rel="icon" type="image/png" href="/favicon.ico">
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="/style.css?v=zh1">
     <script>
         fetch('/api/version')
             .then(response => response.json())
@@ -20,28 +20,28 @@
 </head>
 <body>
     <div class="navbar">
-        <div style="display: flex; align-items: center; gap: 2rem;">
-            <img src="/logo.png" alt="FilaMan Logo" class="logo">
+        <div class="brand">
+            <img src="/logo.png" alt="FilaMan 标志" class="logo">
             <div class="logo-text">
                 <h1>FilaMan<span class="version"></span></h1>
-                <h4>Filament Management Tool</h4>
+                <h4>耗材管理</h4>
             </div>
         </div>
-        <nav style="display: flex; gap: 1rem;">
-            <a href="/">Start</a>
-            <a href="/waage">Scale</a>
-            <a href="/spoolman">Spoolman/Bambu</a>
-            <a href="/about">About</a>
-            <a href="/upgrade">Upgrade</a>
+        <nav aria-label="主导航">
+            <a href="/">首页</a>
+            <a href="/waage?ui=zh1">秤设置</a>
+            <a href="/spoolman?ui=zh1">连接设置</a>
+            <a href="/about?ui=zh1">关于</a>
+            <a href="/upgrade?ui=zh1">设备升级</a>
         </nav>
         <div class="status-container">
             <div class="status-item">
-                <span class="status-dot" id="bambuDot"></span>B
+                <span class="status-dot" id="bambuDot"></span>拓竹
             </div>
             <div class="status-item">
-                <span class="status-dot" id="spoolmanDot"></span>S
+                <span class="status-dot" id="spoolmanDot"></span>库存
             </div>
-            <div class="ram-status" id="ramStatus"></div>
+            <div class="ram-status" id="ramStatus" title="可用内存"></div>
         </div>
     </div>
 
@@ -49,7 +49,7 @@
 
 <div class="connection-status hidden">
     <div class="spinner"></div>
-    <span>Connection lost. Trying to reconnect...</span>
+    <span>连接已断开，正在重连…</span>
 </div>
 <div class="content">
     <div class="three-column-layout">
@@ -57,42 +57,42 @@
         <div class="column">
             <div class="feature-box">
                 <div class="statistics-header">
-                    <h2>Statistics</h2>
+                    <h2>库存统计</h2>
                     <button id="refreshSpoolman" class="refresh-button">
-                        <span>Refresh Spoolman</span>
+                        <span>刷新库存</span>
                     </button>
                 </div>
                 <div class="statistics-column">
-                    <h3>Spools</h3>
+                    <h3>料卷</h3>
                         <div class="spool-stat" style="display: flex; justify-content: center; align-items: center;">
-                            <span class="stat-label">total:</span>
+                            <span class="stat-label">总卷数</span>
                             <span class="stat-value" id="totalSpools"></span>
                             <div style="width: auto;"></div>
-                            <span class="stat-label">without Tag:</span>
+                            <span class="stat-label">未绑定标签</span>
                             <span class="stat-value" id="spoolsWithoutTag"></span>
                         </div>
                 </div>
 
                 <div class="statistics-grid">
                     <div class="statistics-column">
-                        <h3>Overview</h3>
+                        <h3>库存概况</h3>
                         <ul class="statistics-list">
                             <li>
-                                <span class="stat-label">Manufacturer:</span>
+                                <span class="stat-label">厂商</span>
                                 <span class="stat-value" id="totalVendors"></span>
                             </li>
                             <li>
-                                <span class="stat-label">Weight:</span>
+                                <span class="stat-label">剩余总重量</span>
                                 <span class="stat-value"><span id="totalWeight"></span></span>
                             </li>
                             <li>
-                                <span class="stat-label">Length:</span>
+                                <span class="stat-label">剩余总长度</span>
                                 <span class="stat-value"><span id="totalLength"></span></span>
                             </li>
                         </ul>
                     </div>
                     <div class="statistics-column">
-                        <h3>Materials</h3>
+                        <h3>按材质</h3>
                         <ul class="statistics-list" id="materialsList">
                             <!-- Wird dynamisch befüllt -->
                         </ul>
@@ -101,7 +101,7 @@
             </div>
             <div class="feature-box">
                 <div class="nfc-header">
-                    <h2>NFC-Tag</h2>
+                    <h2>NFC 标签</h2>
                     <span id="nfcStatusIndicator" class="status-circle"></span>
                 </div>
                 <div class="nfc-status-display"></div>
@@ -111,26 +111,26 @@
         <!-- Mittlere Spalte -->
         <div class="column">
             <div class="feature-box">
-                <h2>Spoolman Spools</h2>
+                <h2>Spoolman 料卷</h2>
                 <p><a href="/original-spool">拓竹原厂料登记与称重</a></p>
-                <label for="vendorSelect">Manufacturer:</label>
-                <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label for="vendorSelect">厂商</label>
+                <div class="vendor-filter">
                     <select id="vendorSelect" class="styled-select">
-                        <option value="">Please choose...</option>
+                        <option value="">请选择厂商</option>
                     </select>
-                    <label style="margin-left: 10px;">
-                        <input type="checkbox" id="onlyWithoutSmId" checked onchange="updateFilamentDropdown()">
-                        Only Spools without SM ID
+                    <label class="filter-label">
+                        <input type="checkbox" id="onlyWithoutSmId" checked>
+                        只看未绑定标签的料卷
                     </label>
                 </div>
             </div>
 
             <div id="filamentSection" class="feature-box hidden">
-                <label>Spool / Filament:</label>
+                <label>料卷</label>
                 <div class="custom-dropdown">
                     <div class="dropdown-button" onclick="toggleFilamentDropdown()">
                         <div class="selected-color" id="selected-color"></div>
-                        <span id="selected-filament">Please choose...</span>
+                        <span id="selected-filament">请选择料卷</span>
                         <span class="dropdown-arrow">▼</span>
                     </div>
                     <div class="dropdown-content" id="filament-dropdown-content">
@@ -139,29 +139,29 @@
                 </div>
                 <p id="nfcInfo" class="nfc-status"></p>
                 <div style="display: flex; gap: 1rem;">
-                    <button id="writeNfcButton" class="btn btn-primary hidden" onclick="writeNfcTag()">Write Tag (JSON)</button>
-                    <button id="writeNfcButtonBinary" class="btn btn-success hidden" onclick="writeNfcTagBinary()">Write Tag (ACE Pro)</button>
+                    <button id="writeNfcButton" class="btn btn-primary hidden" onclick="writeNfcTag()">写入 JSON 标签</button>
+                    <button id="writeNfcButtonBinary" class="btn btn-success hidden" onclick="writeNfcTagBinary()">写入 ACE Pro 标签</button>
                 </div>
             </div>
 
             <div class="feature-box">
-                <h2>Spoolman Locations</h2>
-                <label for="locationSelect">Location:</label>
+                <h2>Spoolman 位置</h2>
+                <label for="locationSelect">位置</label>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <select id="locationSelect" class="styled-select">
-                        <option value="">Please choose...</option>
+                        <option value="">请选择位置</option>
                     </select>
                 </div>
                 <p id="nfcInfoLocation" class="nfc-status"></p>
-                <button id="writeLocationNfcButton" class="btn btn-primary hidden" onclick="writeLocationNfcTag()">Write Location Tag</button>
+                <button id="writeLocationNfcButton" class="btn btn-primary hidden" onclick="writeLocationNfcTag()">写入位置标签</button>
             </div>
         </div>
 
     </div>
 </div>
 
-<script src="spoolman.js?v=3"></script>
-<script src="rfid.js?v=14"></script>
+<script src="spoolman.js?v=4"></script>
+<script src="rfid.js?v=15"></script>
 
 </body>
 </html>

@@ -72,7 +72,7 @@ async function main() {
     });
     await acePage.goto('http://ace.test/');
     await acePage.evaluate(()=>{
-      document.querySelector('#selected-filament').textContent='31 | Fixture PLA (PLA)';
+      document.querySelector('#selected-filament').dataset.spoolId='31';
       const button=document.querySelector('#writeNfcButtonBinary');
       button.classList.remove('hidden');
       button.click();

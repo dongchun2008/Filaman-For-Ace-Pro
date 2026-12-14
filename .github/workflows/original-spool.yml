@@ -21,6 +21,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.61.1 --no-audit --no-fund
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_EXECUTABLE_PATH=/usr/bin/google-chrome node tests/original_spool_browser.cjs
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_EXECUTABLE_PATH=/usr/bin/google-chrome node tests/scale_chinese_browser.cjs
       - name: Check the API against a fresh Spoolman 0.22.1 database
         run: |
           docker run -d --name test-inventory -p 127.0.0.1:17912:8000 ghcr.io/donkie/spoolman:0.22.1

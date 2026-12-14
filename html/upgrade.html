@@ -1,11 +1,11 @@
 <!-- head --><!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FilaMan - Filament Management Tool</title>
+    <title>FilaMan - 耗材管理</title>
     <link rel="icon" type="image/png" href="/favicon.ico">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css?v=zh1">
     <script>
         fetch('/api/version')
             .then(response => response.json())
@@ -20,59 +20,67 @@
 </head>
 <body>
     <div class="navbar">
-        <div style="display: flex; align-items: center; gap: 2rem;">
-            <img src="/logo.png" alt="FilaMan Logo" class="logo">
+        <div class="brand">
+            <img src="/logo.png" alt="FilaMan 标志" class="logo">
             <div class="logo-text">
                 <h1>FilaMan<span class="version"></span></h1>
-                <h4>Filament Management Tool</h4>
+                <h4>耗材管理</h4>
             </div>
         </div>
-        <nav style="display: flex; gap: 1rem;">
-            <a href="/">Start</a>
-            <a href="/waage">Scale</a>
-            <a href="/spoolman">Spoolman/Bambu</a>
-            <a href="/about">About</a>
-            <a href="/upgrade">Upgrade</a>
+        <nav aria-label="主导航">
+            <a href="/">首页</a>
+            <a href="/waage?ui=zh1">秤设置</a>
+            <a href="/spoolman?ui=zh1">连接设置</a>
+            <a href="/about?ui=zh1">关于</a>
+            <a href="/upgrade?ui=zh1">设备升级</a>
         </nav>
         <div class="status-container">
             <div class="status-item">
-                <span class="status-dot" id="bambuDot"></span>B
+                <span class="status-dot" id="bambuDot"></span>拓竹
             </div>
             <div class="status-item">
-                <span class="status-dot" id="spoolmanDot"></span>S
+                <span class="status-dot" id="spoolmanDot"></span>库存
             </div>
-            <div class="ram-status" id="ramStatus"></div>
+            <div class="ram-status" id="ramStatus" title="可用内存"></div>
         </div>
     </div>
 
 <!-- head -->
     
     <div class="content">
-        <h1>Firmware Upgrade</h1>
+        <h1>设备升级</h1>
 
         <div class="warning">
-            <strong>Warning:</strong> Do not power off the device during update.
+            <strong>注意</strong> 更新期间请保持秤通电。
         </div>
 
         <div class="update-options">
             <div class="update-section">
-                <h2>1) Firmware Update</h2>
-                <p>Upload a new firmware file (upgrade_filaman_firmware_*.bin)</p>
+                <h2>更新固件</h2>
+                <p>选择固件包（upgrade_filaman_firmware_*.bin）</p>
                 <div class="update-form">
                     <form id="firmwareForm" enctype='multipart/form-data' data-type="firmware">
-                        <input type='file' name='update' accept='.bin' required>
-                        <input type='submit' value='Start Firmware Update'>
+                        <div class="package-picker">
+                            <input id="firmwareFile" type="file" name="update" accept=".bin" required>
+                            <label for="firmwareFile">选择固件包</label>
+                            <span aria-live="polite">尚未选择文件</span>
+                        </div>
+                        <input type='submit' value='开始更新固件'>
                     </form>
                 </div>
             </div>
 
             <div class="update-section">
-                <h2>2) Webpage Update</h2>
-                <p>Upload a new webpage file (upgrade_filaman_website_*.bin)</p>
+                <h2>更新网页</h2>
+                <p>选择网页包（upgrade_filaman_website_*.bin）</p>
                 <div class="update-form">
                     <form id="webpageForm" enctype='multipart/form-data' data-type="webpage">
-                        <input type='file' name='update' accept='.bin' required>
-                        <input type='submit' value='Start Webpage Update'>
+                        <div class="package-picker">
+                            <input id="webpageFile" type="file" name="update" accept=".bin" required>
+                            <label for="webpageFile">选择网页包</label>
+                            <span aria-live="polite">尚未选择文件</span>
+                        </div>
+                        <input type='submit' value='开始更新网页'>
                     </form>
                 </div>
             </div>
@@ -85,6 +93,12 @@
     </div>
 
     <script>
+        document.querySelectorAll('.package-picker input').forEach(input => {
+            input.addEventListener('change', () => {
+                input.parentElement.querySelector('span').textContent = input.files[0]?.name || '尚未选择文件';
+            });
+        });
+
         // Hide status indicators during update
         const statusContainer = document.querySelector('.status-container');
         if (statusContainer) {
@@ -121,7 +135,7 @@
                         
                         // Zeige Status-Nachricht
                         if (data.message || data.status) {
-                            status.textContent = data.message || getStatusMessage(data.status);
+                            status.textContent = getStatusMessage(data.status, data.message);
                             status.className = 'status success';
                             status.style.display = 'block';
                             
@@ -144,7 +158,7 @@
                 if (updateInProgress) {
                     // Wenn der Fortschritt hoch genug ist, gehen wir von einem erfolgreichen Update aus
                     if (lastReceivedProgress >= 85) {
-                        status.textContent = "Update appears successful! Device is restarting... Page will reload in 30 seconds.";
+                        status.textContent = "设备可能正在重启，页面将在 30 秒后刷新。";
                         status.className = 'status success';
                         status.style.display = 'block';
                         clearTimeout(wsReconnectTimer);
@@ -162,7 +176,7 @@
             ws.onerror = function(err) {
                 console.error('WebSocket error:', err);
                 if (updateInProgress && lastReceivedProgress >= 85) {
-                    status.textContent = "Update appears successful! Device is restarting... Page will reload in 30 seconds.";
+                    status.textContent = "设备可能正在重启，页面将在 30 秒后刷新。";
                     status.className = 'status success';
                     status.style.display = 'block';
                     setTimeout(() => {
@@ -175,15 +189,16 @@
         // Initial WebSocket connection
         connectWebSocket();
 
-        function getStatusMessage(status) {
+        function getStatusMessage(status, message) {
             switch(status) {
-                case 'starting': return 'Starting update...';
-                case 'uploading': return 'Uploading...';
-                case 'finalizing': return 'Finalizing update...';
-                case 'restoring': return 'Restoring configurations...';
-                case 'preparing': return 'Preparing for restart...';
-                case 'success': return 'Update successful! Device is restarting... Page will reload in 30 seconds.';
-                default: return 'Updating...';
+                case 'backup': return '正在备份配置…';
+                case 'starting': return '正在启动更新…';
+                case 'uploading': return '正在上传…';
+                case 'finalizing': return '正在完成更新…';
+                case 'restoring': return '正在恢复配置…';
+                case 'preparing': return '正在准备重启…';
+                case 'success': return '更新成功，设备正在重启，页面将在 30 秒后刷新。';
+                default: return message || '正在更新…';
             }
         }
 
@@ -194,17 +209,17 @@
             const updateType = form.dataset.type;
             
             if (!file) {
-                alert('Please select a file.');
+                alert('请先选择文件。');
                 return;
             }
             
             // Validate file name pattern
             if (updateType === 'firmware' && !file.name.startsWith('upgrade_filaman_firmware_')) {
-                alert('Please select a valid firmware file (upgrade_filaman_firmware_*.bin)');
+                alert('请选择有效的固件包（upgrade_filaman_firmware_*.bin）');
                 return;
             }
             if (updateType === 'webpage' && !file.name.startsWith('upgrade_filaman_website_')) {
-                alert('Please select a valid webpage file (upgrade_filaman_website_*.bin)');
+                alert('请选择有效的网页包（upgrade_filaman_website_*.bin）');
                 return;
             }
             
@@ -225,7 +240,7 @@
             
             xhr.onload = function() {
                 if (xhr.status !== 200 && !progress.textContent.startsWith('100')) {
-                    status.textContent = "Update failed: " + (xhr.responseText || "Unknown error");
+                    status.textContent = "更新失败：" + (xhr.responseText || "未知错误");
                     status.className = 'status error';
                     status.style.display = 'block';
                     updateInProgress = false;
@@ -235,7 +250,7 @@
             
             xhr.onerror = function() {
                 if (!progress.textContent.startsWith('100')) {
-                    status.textContent = "Network error during update";
+                    status.textContent = "更新时网络连接中断";
                     status.className = 'status error';
                     status.style.display = 'block';
                     updateInProgress = false;

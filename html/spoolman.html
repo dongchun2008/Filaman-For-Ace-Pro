@@ -1,11 +1,11 @@
 <!-- head --><!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FilaMan - Filament Management Tool</title>
+    <title>FilaMan - 耗材管理</title>
     <link rel="icon" type="image/png" href="/favicon.ico">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css?v=zh1">
     <script>
         fetch('/api/version')
             .then(response => response.json())
@@ -20,28 +20,28 @@
 </head>
 <body>
     <div class="navbar">
-        <div style="display: flex; align-items: center; gap: 2rem;">
-            <img src="/logo.png" alt="FilaMan Logo" class="logo">
+        <div class="brand">
+            <img src="/logo.png" alt="FilaMan 标志" class="logo">
             <div class="logo-text">
                 <h1>FilaMan<span class="version"></span></h1>
-                <h4>Filament Management Tool</h4>
+                <h4>耗材管理</h4>
             </div>
         </div>
-        <nav style="display: flex; gap: 1rem;">
-            <a href="/">Start</a>
-            <a href="/waage">Scale</a>
-            <a href="/spoolman">Spoolman/Bambu</a>
-            <a href="/about">About</a>
-            <a href="/upgrade">Upgrade</a>
+        <nav aria-label="主导航">
+            <a href="/">首页</a>
+            <a href="/waage?ui=zh1">秤设置</a>
+            <a href="/spoolman?ui=zh1">连接设置</a>
+            <a href="/about?ui=zh1">关于</a>
+            <a href="/upgrade?ui=zh1">设备升级</a>
         </nav>
         <div class="status-container">
             <div class="status-item">
-                <span class="status-dot" id="bambuDot"></span>B
+                <span class="status-dot" id="bambuDot"></span>拓竹
             </div>
             <div class="status-item">
-                <span class="status-dot" id="spoolmanDot"></span>S
+                <span class="status-dot" id="spoolmanDot"></span>库存
             </div>
-            <div class="ram-status" id="ramStatus"></div>
+            <div class="ram-status" id="ramStatus" title="可用内存"></div>
         </div>
     </div>
 
@@ -67,18 +67,18 @@
                         document.getElementById('bambuCode').value = '';
                         document.getElementById('autoSend').checked = false;
                         document.getElementById('autoSendTime').value = '';
-                        document.getElementById('bambuStatusMessage').innerText = 'Bambu Credentials removed!';
+                        document.getElementById('bambuStatusMessage').innerText = '已移除打印机连接信息';
                         // Reload with forced cache refresh after short delay
                         setTimeout(() => {
                             window.location.reload(true);
                             window.location.href = '/';
                         }, 1500);
                     } else {
-                        document.getElementById('bambuStatusMessage').innerText = 'Error while removing Bambu Credentials.';
+                        document.getElementById('bambuStatusMessage').innerText = '移除打印机连接信息失败';
                     }
                 })
                 .catch(error => {
-                    document.getElementById('bambuStatusMessage').innerText = 'Error while removing: ' + error.message;
+                    document.getElementById('bambuStatusMessage').innerText = '移除失败：' + error.message;
                 });
         }
 
@@ -92,13 +92,13 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.healthy) {
-                        document.getElementById('statusMessage').innerText = 'Spoolman-Instance is availabe and healthy!';
+                        document.getElementById('statusMessage').innerText = 'Spoolman 连接正常';
                     } else {
-                        document.getElementById('statusMessage').innerText = 'Spoolman-Instance not available.';
+                        document.getElementById('statusMessage').innerText = '无法连接到 Spoolman';
                     }
                 })
                 .catch(error => {
-                    document.getElementById('statusMessage').innerText = 'Error while connecting to Spoolman-Instance: ' + error.message;
+                    document.getElementById('statusMessage').innerText = '连接 Spoolman 失败：' + error.message;
                 });
         }
 
@@ -113,18 +113,18 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.healthy) {
-                        document.getElementById('bambuStatusMessage').innerText = 'Bambu Credentials saved!';
+                        document.getElementById('bambuStatusMessage').innerText = '已保存打印机连接信息';
                         // Reload with forced cache refresh after short delay
                         setTimeout(() => {
                             window.location.reload(true);
                             window.location.href = '/';
                         }, 1500);
                     } else {
-                        document.getElementById('bambuStatusMessage').innerText = 'Error while saving Bambu Credentials.';
+                        document.getElementById('bambuStatusMessage').innerText = '保存打印机连接信息失败';
                     }
                 })
                 .catch(error => {
-                    document.getElementById('bambuStatusMessage').innerText = 'Error while saving: ' + error.message;
+                    document.getElementById('bambuStatusMessage').innerText = '保存失败：' + error.message;
                 });
         }
 
@@ -142,57 +142,57 @@
     </script>
     
     <div class="content">
-        <h1>Spoolman API URL / Bambu Credentials</h1>
+        <h1>库存与打印机连接设置</h1>
 
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">Set URL/IP to your Spoolman instance</h5>
-                <input type="text" id="spoolmanUrl" onkeydown="if(event.keyCode == 13) document.getElementById('btnSaveSpoolmanUrl').click()" placeholder="http://ip-or-url-of-your-spoolman-instance:port">
-                <h5 class="card-title">If you want to enable sending the spool to the Spoolman Octoprint plugin:</h5>
+                <h5 class="card-title">Spoolman 服务地址</h5>
+                <input type="text" id="spoolmanUrl" onkeydown="if(event.keyCode == 13) document.getElementById('btnSaveSpoolmanUrl').click()" placeholder="http://主机地址:端口">
+                <h5 class="card-title">OctoPrint 联动</h5>
                 <p>
-                    <input type="checkbox" id="spoolmanOctoEnabled" {{spoolmanOctoEnabled}} onchange="toggleOctoFields()"> Send to Octo-Plugin
+                    <input type="checkbox" id="spoolmanOctoEnabled" {{spoolmanOctoEnabled}} onchange="toggleOctoFields()"> 将料卷发送至 OctoPrint 插件
                 </p>
                 <div id="octoFields" style="display: none;">
                     <p>
-                        <input type="text" id="spoolmanOctoUrl" placeholder="http://ip-or-url-of-your-octoprint-instance:port" value="{{spoolmanOctoUrl}}">
-                        <input type="text" id="spoolmanOctoToken" placeholder="Your Octoprint Token" value="{{spoolmanOctoToken}}">
+                        <input type="text" id="spoolmanOctoUrl" placeholder="http://主机地址:端口" value="{{spoolmanOctoUrl}}">
+                        <input type="text" id="spoolmanOctoToken" placeholder="OctoPrint 访问令牌" value="{{spoolmanOctoToken}}">
                     </p>
                 </div>
                 
-                <button id="btnSaveSpoolmanUrl" onclick="checkSpoolmanInstance()">Save Spoolman URL</button>
+                <button id="btnSaveSpoolmanUrl" onclick="checkSpoolmanInstance()">保存库存连接设置</button>
                 <p id="statusMessage"></p>
             </div>
         </div>
 
         <div class="card">
             <div class="card-body">
-                <h5 class="card-title">Bambu Lab Printer Credentials</h5>
+                <h5 class="card-title">拓竹打印机连接设置</h5>
                 <div class="bambu-settings">
                     <div class="input-group">
-                        <label for="bambuIp">Bambu Printer IP Address:</label>
+                        <label for="bambuIp">打印机 IP 地址</label>
                         <input type="text" id="bambuIp" placeholder="192.168.1.xxx" value="{{bambuIp}}">
                     </div>
                     <div class="input-group">
-                        <label for="bambuSerial">Printer Serial Number:</label>
+                        <label for="bambuSerial">打印机序列号</label>
                         <input type="text" id="bambuSerial" placeholder="BBLXXXXXXXX" value="{{bambuSerial}}">
                     </div>
                     <div class="input-group">
-                        <label for="bambuCode">Access Code:</label>
-                        <input type="text" id="bambuCode" placeholder="Access Code of the printer" value="{{bambuCode}}">
+                        <label for="bambuCode">访问码</label>
+                        <input type="text" id="bambuCode" placeholder="打印机局域网访问码" value="{{bambuCode}}">
                     </div>
                     <hr>
-                    <p>If activated, FilaMan will automatically update the next filled tray with the last scanned and weighed spool.</p>
+                    <p>开启后，下次向槽位装料时会自动使用最近扫描并称重的料卷信息。</p>
                     <div class="input-group" style="display: flex; margin-bottom: 0;">
-                        <label for="autoSend" style="width: 250px; margin-right: 5px;">Auto Send to Bambu:</label>
-                        <label for="autoSendTime" style="width: 250px; margin-right: 5px;">Wait for Spool in Sec:</label>
+                        <label for="autoSend" style="width: 250px; margin-right: 5px;">自动发送至拓竹打印机</label>
+                        <label for="autoSendTime" style="width: 250px; margin-right: 5px;">装料等待时间（秒）</label>
                     </div>
                     <div class="input-group" style="display: flex;">
                         <input type="checkbox" id="autoSend" {{autoSendToBambu}} style="width: 190px; margin-right: 10px;">
-                        <input type="number" min="60" id="autoSendTime" placeholder="Time to wait" value="{{autoSendTime}}" style="width: 100px;">
+                        <input type="number" min="60" id="autoSendTime" placeholder="等待秒数" value="{{autoSendTime}}" style="width: 100px;">
                     </div>
 
-                    <button style="margin: 0;" onclick="saveBambuCredentials()">Save Bambu Credentials</button>
-                    <button style="margin: 0; background-color: red;" onclick="removeBambuCredentials()">Remove Credentials</button>
+                    <button style="margin: 0;" onclick="saveBambuCredentials()">保存打印机设置</button>
+                    <button style="margin: 0; background-color: red;" onclick="removeBambuCredentials()">移除打印机连接信息</button>
                     <p id="bambuStatusMessage"></p>
                 </div>
             </div>

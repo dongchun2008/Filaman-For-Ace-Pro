@@ -31,7 +31,7 @@ function populateVendorDropdown(data, selectedSmId = null) {
     const allVendors = {};
     const filteredVendors = {};
 
-    vendorSelect.innerHTML = '<option value="">Bitte wählen...</option>';
+    vendorSelect.innerHTML = '<option value="">请选择厂商</option>';
 
     let vendorIdToSelect = null;
     let totalSpools = 0;
@@ -124,7 +124,7 @@ function populateVendorDropdown(data, selectedSmId = null) {
         .sort(([,a], [,b]) => b - a) // Sortiere nach Anzahl absteigend
         .forEach(([material, count]) => {
             const li = document.createElement("li");
-            li.textContent = `${material}: ${count} ${count === 1 ? 'Spool' : 'Spools'}`;
+            li.textContent = `${material} · ${count} 卷`;
             materialsList.appendChild(li);
         });
 
@@ -142,16 +142,14 @@ function populateLocationDropdown(data) {
         return;
     }
 
-    locationSelect.innerHTML = '<option value="">Bitte wählen...</option>';
-    // Dropdown mit gefilterten Herstellern befüllen - alphabetisch sortiert
-    Object.entries(data)
-        .sort(([, nameA], [, nameB]) => nameA.localeCompare(nameB)) // Sort vendors alphabetically by name
-        .forEach(([id, name]) => {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            locationSelect.appendChild(option);
-        });
+    const previous = locationSelect.value;
+    const names = new Set(['S1C', 'P3C', ...data.slice().sort((a, b) => a.localeCompare(b, 'zh-CN'))]);
+    locationSelect.replaceChildren(new Option('请选择位置', ''));
+    for (const name of names) {
+        if (name) locationSelect.add(new Option(name, name));
+    }
+    locationSelect.value = names.has(previous) ? previous : '';
+    updateLocationSelect();
 }
 
 function updateFilamentDropdown(selectedSmId = null) {
@@ -163,7 +161,9 @@ function updateFilamentDropdown(selectedSmId = null) {
     const selectedColor = document.getElementById("selected-color");
 
     dropdownContentInner.innerHTML = '';
-    selectedText.textContent = "Bitte wählen...";
+    selectedText.textContent = "请选择料卷";
+    delete selectedText.dataset.spoolId;
+    updateNfcInfo();
     selectedColor.style.backgroundColor = '#FFFFFF';
 
     if (vendorId) {
@@ -188,7 +188,7 @@ function updateFilamentDropdown(selectedSmId = null) {
             const option = document.createElement("div");
             option.className = "dropdown-option";
             option.setAttribute("data-value", spool.filament.id);
-            option.setAttribute("data-nfc-id", spool.extra.nfc_id || "");
+            option.setAttribute("data-nfc-id", spool.extra?.nfc_id || "");
             
 
             // Generate color representation based on filament type (single or multi color)
@@ -232,7 +232,7 @@ function updateFilamentDropdown(selectedSmId = null) {
 function updateLocationSelect(){
     const writeLocationNfcButton = document.getElementById('writeLocationNfcButton');
     if(writeLocationNfcButton){
-        writeLocationNfcButton.classList.remove("hidden");
+        writeLocationNfcButton.classList.toggle("hidden", !document.getElementById("locationSelect").value);
     }
 }
 
@@ -264,6 +264,7 @@ function selectFilament(spool) {
         selectedColor.style.backgroundColor = `#${spool.filament.color_hex || 'FFFFFF'}`;
     }
     
+    selectedText.dataset.spoolId = String(spool.id);
     selectedText.textContent = `${spool.id} | ${spool.filament.name} (${spool.filament.material})`;
     dropdownContent.classList.remove("show");
     
@@ -282,7 +283,7 @@ async function initSpoolman() {
         
         const data = await response.json();
         if (!data.spoolman_url) {
-            throw new Error('spoolman_url nicht in der Antwort gefunden');
+            throw new Error('秤未返回 Spoolman 地址');
         }
         
         spoolmanUrl = data.spoolman_url;
@@ -371,6 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     document.addEventListener('spoolDataLoaded', (event) => {
         populateVendorDropdown(event.detail);
+        updateFilamentDropdown();
     });
 
     document.addEventListener('locationDataLoaded', (event) => {
@@ -391,9 +393,9 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshButton.addEventListener('click', async () => {
             try {
                 refreshButton.disabled = true;
-                refreshButton.textContent = 'Wird aktualisiert...';
+                refreshButton.textContent = '正在刷新…';
                 await initSpoolman();
-                refreshButton.textContent = 'Refresh Spoolman';
+                refreshButton.textContent = '刷新库存';
             } finally {
                 refreshButton.disabled = false;
             }

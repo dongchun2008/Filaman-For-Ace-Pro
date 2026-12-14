@@ -9,7 +9,7 @@ def combine_html_files(source, target, env):
     header_file = os.path.join(html_dir, "header.html")
     
     # Read header content
-    with open(header_file, 'r') as f:
+    with open(header_file, 'r', encoding='utf-8') as f:
         header_content = f.read()
     
     # Process all HTML files except header.html
@@ -18,7 +18,7 @@ def combine_html_files(source, target, env):
             file_path = os.path.join(html_dir, filename)
             
             # Read content
-            with open(file_path, 'r') as f:
+            with open(file_path, 'r', encoding='utf-8') as f:
                 content = f.read()
             
             # Replace content between head comments with header content
@@ -26,7 +26,7 @@ def combine_html_files(source, target, env):
             new_content = re.sub(pattern, r'\1' + header_content + r'\2', content, flags=re.DOTALL)
             
             # Write back combined content
-            with open(file_path, 'w') as f:
+            with open(file_path, 'w', encoding='utf-8') as f:
                 f.write(new_content)
             print(f"Combined header with {filename}")
 

@@ -154,9 +154,9 @@ function initWebSocket() {
             }
             else if (data.type === 'setSpoolmanSettings') {
                 if (data.payload == 'success') {
-                    showNotification(`Spoolman Settings set successfully`, true);
+                    showNotification(`已保存 Spoolman 设置`, true);
                 } else {
-                    showNotification(`Error setting Spoolman Settings`, false);
+                    showNotification(`保存 Spoolman 设置失败`, false);
                 }
             }
         };
@@ -192,98 +192,29 @@ function updateConnectionStatus() {
 
 // Event Listeners - MUST BE REGISTERED IMMEDIATELY
 // Diese müssen VOR den anderen Scripts registriert werden, daher hier am Anfang!
-document.addEventListener('filamentSelected', function (event) {
-    console.log("[DEBUG] filamentSelected event received!");
-    const writeBtn = document.getElementById("writeNfcButton");
-    const writeBtnBinary = document.getElementById("writeNfcButtonBinary");
-    console.log("[DEBUG] writeNfcButton found:", !!writeBtn);
-    console.log("[DEBUG] writeNfcButtonBinary found:", !!writeBtnBinary);
-    updateNfcInfo();
-    // Zeige Spool-Buttons wenn ein Filament ausgewählt wurde
-    const selectedText = document.getElementById("selected-filament").textContent;
-    updateSpoolButtons(selectedText !== "Bitte wählen...");
-});
-
-document.addEventListener('spoolDataLoaded', function(event) {
-    window.populateVendorDropdown(event.detail);
-});
+document.addEventListener('filamentSelected', updateNfcInfo);
 
 document.addEventListener('spoolmanError', function(event) {
-    showNotification(`Spoolman Error: ${event.detail.message}`, false);
+    showNotification(`Spoolman 连接异常：${event.detail.message}`, false);
 });
 
 document.addEventListener("DOMContentLoaded", function() {
     initWebSocket();
     
-    // Event Listener für Checkbox
-    document.getElementById("onlyWithoutSmId").addEventListener("change", function() {
-        const spoolsData = window.getSpoolData();
-        window.populateVendorDropdown(spoolsData);
-    });
 });
 
+function getSelectedSpool() {
+    const id = Number(document.getElementById("selected-filament").dataset.spoolId);
+    return window.getSpoolData().find(spool => spool.id === id);
+}
+
 function updateNfcInfo() {
-    const selectedText = document.getElementById("selected-filament").textContent;
-    const nfcInfo = document.getElementById("nfcInfo");
-    const writeButton = document.getElementById("writeNfcButton");
-    const writeButtonBinary = document.getElementById("writeNfcButtonBinary");
-
-    if (selectedText === "Bitte wählen...") {
-        nfcInfo.textContent = "No Filament selected";
-        nfcInfo.classList.remove("nfc-success", "nfc-error");
-        writeButton.classList.add("hidden");
-        writeButtonBinary.classList.add("hidden");
-        return;
+    const selected = Boolean(getSelectedSpool());
+    document.getElementById("nfcInfo").textContent = selected ? "" : "尚未选择料卷";
+    for (const id of ["writeNfcButton", "writeNfcButtonBinary"]) {
+        document.getElementById(id).classList.toggle("hidden", !selected);
     }
-
-    // Finde die ausgewählte Spule in den Daten
-    const spoolsData = window.getSpoolData();
-    if (!spoolsData || spoolsData.length === 0) {
-        console.log("[DEBUG] SpoolsData is empty or not available yet");
-        writeButton.classList.add("hidden");
-        writeButtonBinary.classList.add("hidden");
-        return;
-    }
-
-    // Exact match: ID | Name (Material)
-    let selectedSpool = spoolsData.find(spool => 
-        `${spool.id} | ${spool.filament.name} (${spool.filament.material})` === selectedText
-    );
-
-    // Fallback: Match by Brand + Material wenn keine exakte Übereinstimmung
-    // (Für Fälle, wo Spoolman-ID nicht auf Tag geschrieben war)
-    if (!selectedSpool && selectedText.includes(" | ")) {
-        const parts = selectedText.split(" | ");
-        if (parts.length === 2) {
-            const nameWithMaterial = parts[1].trim(); // "Name (Material)"
-            const materialMatch = nameWithMaterial.match(/\((.*?)\)$/);
-            const material = materialMatch ? materialMatch[1] : "";
-            
-            if (material) {
-                console.log("[DEBUG] Attempting fallback match for material:", material);
-                selectedSpool = spoolsData.find(spool => 
-                    spool.filament.material.toLowerCase() === material.toLowerCase() &&
-                    spool.filament.vendor.name.toLowerCase() === (parts[0].split("|")[0]?.trim() || "").toLowerCase()
-                );
-                
-                if (selectedSpool) {
-                    console.log("[DEBUG] Fallback match successful via Brand+Material");
-                }
-            }
-        }
-    }
-
-    if (selectedSpool) {
-        console.log("[DEBUG] Spool found:", selectedSpool);
-        console.log("[DEBUG] Showing both Write Tag buttons");
-        writeButton.classList.remove("hidden");
-        writeButtonBinary.classList.remove("hidden");
-    } else {
-        console.log("[DEBUG] Spool NOT found for text:", selectedText);
-        console.log("[DEBUG] Available spools:", spoolsData.map(s => `${s.id} | ${s.filament.name} (${s.filament.material})`));
-        writeButton.classList.add("hidden");
-        writeButtonBinary.classList.add("hidden");
-    }
+    updateSpoolButtons(selected);
 }
 
 function displayAmsData(amsData) {
@@ -292,7 +223,7 @@ function displayAmsData(amsData) {
 
     amsData.forEach((ams) => {
         // Bestimme den Anzeigenamen für das AMS
-        const amsDisplayName = ams.ams_id === 255 ? 'External Spool' : `AMS ${ams.ams_id}`;
+        const amsDisplayName = ams.ams_id === 255 ? '外置料卷' : `AMS ${ams.ams_id}`;
         
         const trayHTML = ams.tray.map(tray => {
             // Prüfe ob überhaupt Daten vorhanden sind
@@ -305,7 +236,7 @@ function displayAmsData(amsData) {
             );
 
             // Bestimme den Anzeigenamen für das Tray
-            const trayDisplayName = (ams.ams_id === 255) ? 'External' : `Tray ${tray.id}`;
+            const trayDisplayName = (ams.ams_id === 255) ? '外置料架' : `槽位 ${tray.id}`;
 
             // Nur für nicht-leere Trays den Button-HTML erstellen
             const buttonHtml = `
@@ -313,7 +244,7 @@ function displayAmsData(amsData) {
                         style="position: absolute; top: -30px; left: -15px; 
                                background: none; border: none; padding: 0; 
                                cursor: pointer; display: none;">
-                    <img src="spool_in.png" alt="Spool In" style="width: 48px; height: 48px;">
+                    <img src="spool_in.png" alt="装入料卷" style="width: 48px; height: 48px;">
                 </button>`;
             
                         // Nur für nicht-leere Trays den Button-HTML erstellen
@@ -322,7 +253,7 @@ function displayAmsData(amsData) {
                         style="position: absolute; top: -35px; right: -15px; 
                                background: none; border: none; padding: 0; 
                                cursor: pointer; display: block;">
-                    <img src="spool_in.png" alt="Spool In" style="width: 48px; height: 48px; transform: rotate(180deg) scaleX(-1);">
+                    <img src="spool_in.png" alt="移除外置料卷" style="width: 48px; height: 48px; transform: rotate(180deg) scaleX(-1);">
                 </button>`;
 
             const spoolmanButtonHtml = `
@@ -330,7 +261,7 @@ function displayAmsData(amsData) {
                         style="position: absolute; bottom: 0px; right: 0px; 
                                background: none; border: none; padding: 0; 
                                cursor: pointer; display: none;">
-                    <img src="set_spoolman.png" alt="Spool In" style="width: 38px; height: 38px;">
+                    <img src="set_spoolman.png" alt="发送设置到 Spoolman" style="width: 38px; height: 38px;">
                 </button>`;
 
             if (!hasAnyContent) {
@@ -339,7 +270,7 @@ function displayAmsData(amsData) {
                         <p class="tray-head">${trayDisplayName}</p>
                         <p>
                             ${(ams.ams_id === 255 && tray.tray_type === '') ? buttonHtml : ''}
-                            Empty
+                            空槽
                         </p>
                     </div>
                     <hr>`;
@@ -347,7 +278,7 @@ function displayAmsData(amsData) {
 
             // Generiere den Type mit Color-Box zusammen
             const typeWithColor = tray.tray_type ? 
-                `<p>Typ: ${tray.tray_type} ${tray.tray_color ? `<span style="
+                `<p>材质：${tray.tray_type} ${tray.tray_color ? `<span style="
                     background-color: #${tray.tray_color}; 
                     width: 20px; 
                     height: 20px; 
@@ -359,10 +290,10 @@ function displayAmsData(amsData) {
 
             // Array mit restlichen Tray-Eigenschaften
             const trayProperties = [
-                { key: 'tray_sub_brands', label: 'Sub Brands' },
-                { key: 'tray_info_idx', label: 'Filament IDX' },
-                { key: 'setting_id', label: 'Setting ID' },
-                { key: 'cali_idx', label: 'Calibration IDX' }
+                { key: 'tray_sub_brands', label: '系列' },
+                { key: 'tray_info_idx', label: '耗材编号' },
+                { key: 'setting_id', label: '配置编号' },
+                { key: 'cali_idx', label: '校准编号' }
             ];
 
             // Nur gültige Felder anzeigen
@@ -376,7 +307,7 @@ function displayAmsData(amsData) {
                 .map(prop => {
                     // Spezielle Behandlung für setting_id
                     if (prop.key === 'cali_idx' && tray[prop.key] === '-1') {
-                        return `<p>${prop.label}: not calibrated</p>`;
+                        return `<p>${prop.label}：未校准</p>`;
                     }
                     return `<p>${prop.label}: ${tray[prop.key]}</p>`;
                 })
@@ -384,7 +315,7 @@ function displayAmsData(amsData) {
 
             // Temperaturen nur anzeigen, wenn beide nicht 0 sind
             const tempHTML = (tray.nozzle_temp_min > 0 && tray.nozzle_temp_max > 0) 
-                ? `<p>Nozzle Temp: ${tray.nozzle_temp_min}°C - ${tray.nozzle_temp_max}°C</p>`
+                ? `<p>喷嘴温度：${tray.nozzle_temp_min}°C - ${tray.nozzle_temp_max}°C</p>`
                 : '';
 
             return `
@@ -423,13 +354,8 @@ function updateSpoolButtons(show) {
 }
 
 function handleSpoolmanSettings(tray_info_idx, setting_id, cali_idx, nozzle_temp_min, nozzle_temp_max) {
-    // Hole das ausgewählte Filament
-    const selectedText = document.getElementById("selected-filament").textContent;
-
-    // Finde die ausgewählte Spule in den Daten
-    const selectedSpool = spoolsData.find(spool => 
-        `${spool.id} | ${spool.filament.name} (${spool.filament.material})` === selectedText
-    );
+    const selectedSpool = getSelectedSpool();
+    if (!selectedSpool) return showNotification("请先选择料卷", false);
 
     const payload = {
         type: 'setSpoolmanSettings',
@@ -445,10 +371,10 @@ function handleSpoolmanSettings(tray_info_idx, setting_id, cali_idx, nozzle_temp
 
     try {
         socket.send(JSON.stringify(payload));
-        showNotification(`Setting send to Spoolman`, true);
+        showNotification(`已向 Spoolman 发送设置`, true);
     } catch (error) {
-        console.error("Error while sending settings to Spoolman:", error);
-        showNotification("Error while sending!", false);
+        console.error("发送失败 settings to Spoolman:", error);
+        showNotification("发送失败", false);
     }
 }
 
@@ -469,10 +395,10 @@ function handleSpoolOut() {
 
     try {
         socket.send(JSON.stringify(payload));
-        showNotification(`External Spool removed. Pls wait`, true);
+        showNotification(`外置料卷已移除，请稍候`, true);
     } catch (error) {
         console.error("Fehler beim Senden der WebSocket Nachricht:", error);
-        showNotification("Error while sending!", false);
+        showNotification("发送失败", false);
     }
 }
 
@@ -480,25 +406,15 @@ function handleSpoolOut() {
 function handleSpoolIn(amsId, trayId) {
     // Prüfe WebSocket Verbindung zuerst
     if (!socket || socket.readyState !== WebSocket.OPEN) {
-        showNotification("No active WebSocket connection!", false);
+        showNotification("秤的连接已断开", false);
         console.error("WebSocket not connected");
         return;
     }
 
     // Hole das ausgewählte Filament
-    const selectedText = document.getElementById("selected-filament").textContent;
-    if (selectedText === "Please choose...") {
-        showNotification("Choose Filament first", false);
-        return;
-    }
-
-    // Finde die ausgewählte Spule in den Daten
-    const selectedSpool = spoolsData.find(spool => 
-        `${spool.id} | ${spool.filament.name} (${spool.filament.material})` === selectedText
-    );
-
+    const selectedSpool = getSelectedSpool();
     if (!selectedSpool) {
-        showNotification("Selected Spool not found", false);
+        showNotification("请先选择料卷", false);
         return;
     }
 
@@ -523,29 +439,29 @@ function handleSpoolIn(amsId, trayId) {
             nozzle_temp_max: parseInt(maxTemp),
             type: selectedSpool.filament.material,
             brand: selectedSpool.filament.vendor.name,
-            tray_info_idx: selectedSpool.filament.extra.bambu_idx?.replace(/['"]+/g, '').trim() || '',
+            tray_info_idx: selectedSpool.filament.extra?.bambu_idx?.replace(/['"]+/g, '').trim() || '',
             cali_idx: "-1"  // Default-Wert setzen
         }
     };
 
     // Prüfe, ob der Key cali_idx vorhanden ist und setze ihn
-    if (selectedSpool.filament.extra.bambu_cali_id) {
-        payload.payload.cali_idx = selectedSpool.filament.extra.bambu_cali_id.replace(/['"]+/g, '').trim();
+    if (selectedSpool.filament.extra?.bambu_cali_id) {
+        payload.payload.cali_idx = selectedSpool.filament.extra?.bambu_cali_id.replace(/['"]+/g, '').trim();
     }
 
     // Prüfe, ob der Key bambu_setting_id vorhanden ist
-    if (selectedSpool.filament.extra.bambu_setting_id) {
-        payload.payload.bambu_setting_id = selectedSpool.filament.extra.bambu_setting_id.replace(/['"]+/g, '').trim();
+    if (selectedSpool.filament.extra?.bambu_setting_id) {
+        payload.payload.bambu_setting_id = selectedSpool.filament.extra?.bambu_setting_id.replace(/['"]+/g, '').trim();
     }
 
     console.log("Spool-In Payload:", payload);
 
     try {
         socket.send(JSON.stringify(payload));
-        showNotification(`Spool set in AMS ${amsId} Tray ${trayId}. Pls wait`, true);
+        showNotification(`已发送至 AMS ${amsId} 的槽位 ${trayId}，请稍候`, true);
     } catch (error) {
         console.error("Fehler beim Senden der WebSocket Nachricht:", error);
-        showNotification("Error while sending", false);
+        showNotification("发送失败", false);
     }
 }
 
@@ -622,23 +538,20 @@ function updateNfcData(data) {
     }
 
     // Wenn ein Fehler vorliegt oder keine Daten vorhanden sind
-    if (data.error || data.info || !data || Object.keys(data).length === 0) {
-        // Zeige Fehlermeldung oder leere Nachricht
-        if (data.error || data.info) {
-            if (data.error) {
-                nfcDataDiv.innerHTML = `
-                    <div class="error-message" style="margin-top: 10px; color: #dc3545;">
-                        <p><strong>Error:</strong> ${data.error}</p>
-                    </div>`;
-            } else {
-                nfcDataDiv.innerHTML = `
-                    <div class="info-message" style="margin-top: 10px; color:rgb(18, 210, 0);">
-                        <p><strong>Info:</strong> ${data.info}</p>
-                    </div>`;
-            }
-
-        } else {
-            nfcDataDiv.innerHTML = '<div class="info-message-inner" style="margin-top: 10px;"></div>';
+    if (!data || data.error || data.info || Object.keys(data).length === 0) {
+        const message = data?.error || data?.info;
+        if (message) {
+            const translations = {
+                'Empty Tag or Data not readable': '标签为空或数据无法读取',
+                'Schreibe Tag...': '正在写入标签…',
+                'Tag erfolgreich geschrieben': '标签写入成功',
+                'Error writing to Tag': '标签写入失败',
+                'Something went wrong': '读写标签时出错'
+            };
+            const notice = document.createElement('p');
+            notice.className = data.error ? 'error-message' : 'info-message';
+            notice.textContent = (data.error ? '错误：' : '提示：') + (translations[message] || message);
+            nfcDataDiv.appendChild(notice);
         }
         nfcStatusContainer.appendChild(nfcDataDiv);
         return;
@@ -698,8 +611,8 @@ function updateNfcData(data) {
 
         // Build data column HTML
         let dataColumn = `
-            <p><strong>Brand:</strong> ${data.brand || 'N/A'}</p>
-            <p><strong>Type:</strong> ${data.type || 'N/A'}</p>
+            <p><strong>品牌</strong> ${data.brand || '未填写'}</p>
+            <p><strong>材质</strong> ${data.type || '未填写'}</p>
         `;
 
         // SKU anzeigen (wenn vorhanden)
@@ -709,16 +622,16 @@ function updateNfcData(data) {
 
         // Düsentemperatur anzeigen (wenn beide Werte vorhanden)
         if (data.min_temp && data.max_temp) {
-            dataColumn += `<p><strong>Nozzle Temperature:</strong> ${data.min_temp}°C - ${data.max_temp}°C</p>`;
+            dataColumn += `<p><strong>喷嘴温度</strong> ${data.min_temp}°C - ${data.max_temp}°C</p>`;
         }
 
         // Betttemperatur anzeigen (wenn beide Werte vorhanden)
         if (data.bed_temp_min && data.bed_temp_max) {
-            dataColumn += `<p><strong>Bed Temperature:</strong> ${data.bed_temp_min}°C - ${data.bed_temp_max}°C</p>`;
+            dataColumn += `<p><strong>热床温度</strong> ${data.bed_temp_min}°C - ${data.bed_temp_max}°C</p>`;
         }
 
         // Spoolman ID anzeigen
-        dataColumn += `<p><strong>Spoolman ID:</strong> ${data.sm_id} (<a href="${spoolmanUrl}/spool/show/${data.sm_id}">Open in Spoolman</a>)</p>`;
+        dataColumn += `<p><strong>Spoolman 卷号</strong> ${data.sm_id} (<a href="${spoolmanUrl}/spool/show/${data.sm_id}">在 Spoolman 中查看</a>)</p>`;
 
         // Build 2-column layout
         html = `
@@ -736,14 +649,14 @@ function updateNfcData(data) {
      {
         html = `
         <div class="nfc-card-data" style="margin-top: 10px;">
-            <p><strong>Location:</strong> ${data.location || 'N/A'}</p>
+            <p><strong>位置</strong> ${data.location || '未填写'}</p>
         `;
      }
      else
      {
         html = `
         <div class="nfc-card-data" style="margin-top: 10px;">
-            <p><strong>Unknown tag</strong></p>
+            <p><strong>未知标签</strong></p>
         `;
      }
 
@@ -777,20 +690,10 @@ function updateNfcData(data) {
 }
 
 function writeNfcTag() {
-    if(!spoolDetected || confirm("Are you sure you want to overwrite the Tag?") == true){
-        const selectedText = document.getElementById("selected-filament").textContent;
-        if (selectedText === "Please choose...") {
-            alert('Please select a Spool first.');
-            return;
-        }
-
-        const spoolsData = window.getSpoolData();
-        const selectedSpool = spoolsData.find(spool => 
-            `${spool.id} | ${spool.filament.name} (${spool.filament.material})` === selectedText
-        );
-
+    if(!spoolDetected || confirm("确认覆盖这张标签吗？") == true){
+        const selectedSpool = getSelectedSpool();
         if (!selectedSpool) {
-            alert('Ausgewählte Spule konnte nicht gefunden werden.');
+            alert('请先选择料卷。');
             return;
         }
 
@@ -828,66 +731,44 @@ function writeNfcTag() {
         if (socket?.readyState === WebSocket.OPEN) {
             const writeButton = document.getElementById("writeNfcButton");
             writeButton.classList.add("writing");
-            writeButton.textContent = "Writing";
+            writeButton.textContent = "正在写入";
             socket.send(JSON.stringify({
                 type: 'writeNfcTag',
                 tagType: 'spool',
                 payload: nfcData
             }));
         } else {
-            alert('Not connected to Server. Please check connection.');
+            alert('与秤的连接已断开，请检查网络。');
         }
     }
 }
 
 function writeNfcTagBinary() {
-    if(!spoolDetected || confirm("Are you sure you want to overwrite the Tag with ACE Pro format?") == true){
-        const selectedText = document.getElementById("selected-filament").textContent;
-        if (selectedText === "Bitte wählen..." || selectedText === "Please choose...") {
-            alert('Bitte wählen Sie zuerst eine Spule aus.');
-            return;
-        }
-
-        const spoolsData = window.getSpoolData();
-        console.log("[DEBUG] writeNfcTagBinary - selectedText:", selectedText);
-        console.log("[DEBUG] writeNfcTagBinary - spoolsData length:", spoolsData.length);
-        
-        const selectedSpool = spoolsData.find(spool => {
-            const spoolText = `${spool.id} | ${spool.filament.name} (${spool.filament.material})`;
-            console.log("[DEBUG] Comparing:", spoolText, "===", selectedText, "?", spoolText === selectedText);
-            return spoolText === selectedText;
-        });
-
+    if(!spoolDetected || confirm("确认用 ACE Pro 格式覆盖这张标签吗？") == true){
+        const selectedSpool = getSelectedSpool();
         if (!selectedSpool) {
-            console.error("[ERROR] Spool not found! Selected text:", selectedText);
-            console.error("[ERROR] Available spools:", spoolsData.map(s => `${s.id} | ${s.filament.name} (${s.filament.material})`));
-            alert('Ausgewählte Spule konnte nicht gefunden werden. Bitte versuchen Sie erneut.');
+            alert('请先选择料卷。');
             return;
         }
-
-        console.log("[DEBUG] Selected spool ID:", selectedSpool.id);
 
         if (socket?.readyState === WebSocket.OPEN) {
             const writeButton = document.getElementById("writeNfcButtonBinary");
             writeButton.classList.add("writing");
-            writeButton.textContent = "Writing";
+            writeButton.textContent = "正在写入";
             socket.send(JSON.stringify({
                 type: 'writeNfcTagBinary',
                 spoolId: selectedSpool.id
             }));
         } else {
-            alert('Not connected to Server. Please check connection.');
+            alert('与秤的连接已断开，请检查网络。');
         }
     }
 }
 
 function writeLocationNfcTag() {
-    if(!spoolDetected || confirm("Are you sure you want to overwrite the Tag?") == true){
-        const selectedText = document.getElementById("locationSelect").value;
-        if (selectedText === "Please choose...") {
-            alert('Please select a location first.');
-            return;
-        }
+    const selectedText = document.getElementById("locationSelect").value;
+    if (!selectedText) return;
+    if (!spoolDetected || confirm("确认覆盖这张标签吗？")) {
         // Erstelle das NFC-Datenpaket mit korrekten Datentypen
         const nfcData = {
             location: String(selectedText)
@@ -897,14 +778,14 @@ function writeLocationNfcTag() {
         if (socket?.readyState === WebSocket.OPEN) {
             const writeButton = document.getElementById("writeLocationNfcButton");
             writeButton.classList.add("writing");
-            writeButton.textContent = "Writing";
+            writeButton.textContent = "正在写入";
             socket.send(JSON.stringify({
                 type: 'writeNfcTag',
                 tagType: 'location',
                 payload: nfcData
             }));
         } else {
-            alert('Not connected to Server. Please check connection.');
+            alert('与秤的连接已断开，请检查网络。');
         }
     }
 }
@@ -916,32 +797,32 @@ function handleWriteNfcTagResponse(success) {
     if(writeButton.classList.contains("writing")){
         writeButton.classList.remove("writing");
         writeButton.classList.add(success ? "success" : "error");
-        writeButton.textContent = success ? "Write success" : "Write failed";
+        writeButton.textContent = success ? "写入成功" : "写入失败";
         
         setTimeout(() => {
             writeButton.classList.remove("success", "error");
-            writeButton.textContent = "Write Tag (JSON)";
+            writeButton.textContent = "写入 JSON 标签";
         }, 5000);
     }
     if(writeButtonBinary.classList.contains("writing")){
         writeButtonBinary.classList.remove("writing");
         writeButtonBinary.classList.add(success ? "success" : "error");
-        writeButtonBinary.textContent = success ? "Write success" : "Write failed";
+        writeButtonBinary.textContent = success ? "写入成功" : "写入失败";
 
         setTimeout(() => {
             writeButtonBinary.classList.remove("success", "error");
-            writeButtonBinary.textContent = "Write Tag (ACE Pro)";
+            writeButtonBinary.textContent = "写入 ACE Pro 标签";
         }, 5000);
     }
 
     if(writeLocationButton.classList.contains("writing")){
         writeLocationButton.classList.remove("writing");
         writeLocationButton.classList.add(success ? "success" : "error");
-        writeLocationButton.textContent = success ? "Write success" : "Write failed";
+        writeLocationButton.textContent = success ? "写入成功" : "写入失败";
 
         setTimeout(() => {
             writeLocationButton.classList.remove("success", "error");
-            writeLocationButton.textContent = "Write Location Tag";
+            writeLocationButton.textContent = "写入位置标签";
         }, 5000);
     }
 
